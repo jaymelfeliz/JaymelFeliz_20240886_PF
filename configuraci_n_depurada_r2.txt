@@ -1,0 +1,104 @@
+
+version 15.3
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname R-Sucursal-20240886
+!
+no aaa new-model
+no ip icmp rate-limit unreachable
+no ip domain lookup
+ip cef
+no ipv6 cef
+!
+ip dhcp excluded-address 10.8.30.1 10.8.30.9
+ip dhcp excluded-address 10.8.40.1 10.8.40.9
+!
+ip dhcp pool POOL_VLAN30
+ network 10.8.30.0 255.255.255.0
+ default-router 10.8.30.1
+ dns-server 8.8.8.8
+!
+ip dhcp pool POOL_VLAN40
+ network 10.8.40.0 255.255.255.0
+ default-router 10.8.40.1
+ dns-server 8.8.8.8
+!
+crypto isakmp policy 10
+ encr des
+ hash sha
+ authentication pre-share
+ group 2
+ lifetime 86400
+!
+crypto isakmp key ClaveVPN20240886 address 200.8.86.6
+!
+crypto ipsec transform-set TS_SEDE esp-des esp-sha-hmac
+ mode tunnel
+!
+crypto map CMAP_SEDE 10 ipsec-isakmp
+ set peer 200.8.86.6
+ set transform-set TS_SEDE
+ match address ACL_VPN_TRAFICO
+!
+interface FastEthernet0/0
+ description WAN_HACIA_ISP
+ ip address 200.8.86.2 255.255.255.252
+ ip nat outside
+ ip virtual-reassembly in
+ crypto map CMAP_SEDE
+!
+interface FastEthernet1/0
+ description TRUNK_LAN_SUCURSAL
+ no ip address
+ duplex auto
+ speed auto
+!
+interface FastEthernet1/0.30
+ description GATEWAY_VLAN_30_VPN
+ encapsulation dot1Q 30
+ ip address 10.8.30.1 255.255.255.0
+ ip nat inside
+ ip virtual-reassembly in
+!
+interface FastEthernet1/0.40
+ description GATEWAY_VLAN_40_INTERNET
+ encapsulation dot1Q 40
+ ip address 10.8.40.1 255.255.255.0
+ ip nat inside
+ ip virtual-reassembly in
+!
+ip forward-protocol nd
+no ip http server
+no ip http secure-server
+!
+ip nat inside source list ACL_NAT_EXEMPT interface FastEthernet0/0 overload
+ip route 0.0.0.0 0.0.0.0 200.8.86.1
+!
+ip access-list extended ACL_NAT_EXEMPT
+ deny   ip 10.8.30.0 0.0.0.255 172.16.86.0 0.0.0.255
+ permit ip 10.8.30.0 0.0.0.255 any
+ permit ip 10.8.40.0 0.0.0.255 any
+!
+ip access-list extended ACL_VPN_TRAFICO
+ permit ip 10.8.30.0 0.0.0.255 172.16.86.0 0.0.0.255
+!
+no cdp log mismatch duplex
+control-plane
+!
+line con 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line aux 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line vty 0 4
+ login
+ transport input all
+!
+end

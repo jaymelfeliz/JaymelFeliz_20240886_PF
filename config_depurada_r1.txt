@@ -1,0 +1,51 @@
+
+version 15.3
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+!
+hostname R-ISP-20240886
+!
+no ip domain lookup
+ip cef
+!
+interface FastEthernet0/0
+ description WAN_INTERNET_NAT
+ ip address dhcp
+ ip nat outside
+ duplex half
+!
+interface FastEthernet1/0
+ description ENLACE_FORTIGATE
+ ip address 200.8.86.5 255.255.255.252
+ ip nat inside
+ duplex auto
+ speed auto
+!
+interface FastEthernet1/1
+ description ENLACE_SUCURSAL
+ ip address 200.8.86.1 255.255.255.252
+ ip nat inside
+ duplex auto
+ speed auto
+!
+ip nat inside source list 10 interface FastEthernet0/0 overload
+ip nat inside source static tcp 200.8.86.6 443 interface FastEthernet0/0 8443
+!
+access-list 10 permit 200.8.86.0 0.0.0.255
+!
+line con 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line aux 0
+ exec-timeout 0 0
+ privilege level 15
+ logging synchronous
+ stopbits 1
+line vty 0 4
+ login
+ transport input all
+!
+end

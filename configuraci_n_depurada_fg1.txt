@@ -1,0 +1,119 @@
+
+config system global
+    set hostname "FGT-20240886"
+end
+
+config system interface
+    edit "port1"
+        set vdom "root"
+        set ip 200.8.86.6 255.255.255.252
+        set allowaccess ping https http ssh
+        set type physical
+    next
+    edit "port2"
+        set vdom "root"
+        set ip 172.16.86.1 255.255.255.0
+        set allowaccess ping https http
+        set type physical
+    next
+    edit "port3"
+        set vdom "root"
+        set ip 10.255.10.1 255.255.255.0
+        set allowaccess ping https http
+        set type physical
+    next
+end
+
+config firewall address
+    edit "LAN_Sucursal_VLAN30"
+        set subnet 10.8.30.0 255.255.255.0
+    next
+    edit "LAN_Sede_Central"
+        set associated-interface "port2"
+        set subnet 172.16.86.0 255.255.255.0
+    next
+end
+
+config vpn ipsec phase1-interface
+    edit "VPNSucursal0886"
+        set interface "port1"
+        set peertype any
+        set net-device disable
+        set proposal des-sha1
+        set dpd on-idle
+        set dhgrp 2
+        set nattraversal disable
+        set remote-gw 200.8.86.2
+        set psksecret ENC zH0mnhnBZ3LZfP5NhrM0bgz4byrPJCEF8R44gnSD+16rQAiREltiW46D9As+H1IpetJ7K9aIQ5rMgPTd4nM2YYMg9ptEIINReoTU1vgbFl/UdPWeBFabQdsF/+4mxq6rjEmo8JdI7IXLVPlUyRVqwBF8QIubq/hXI5gnszt6KnfqHQSlLXxFCAPOzGsMburXQ9KQBA==
+    next
+end
+
+config vpn ipsec phase2-interface
+    edit "VPNSucursal0886"
+        set phase1name "VPNSucursal0886"
+        set proposal des-sha1
+        set pfs disable
+        set keylifeseconds 3600
+        set src-subnet 172.16.86.0 255.255.255.0
+        set dst-subnet 10.8.30.0 255.255.255.0
+    next
+end
+
+config log memory setting
+    set status enable
+end
+
+config log disk setting
+    set status enable
+end
+
+config firewall policy
+    edit 1
+        set name "VPN_In_VLAN30_to_SRV"
+        set uuid 48abf170-ee90-51f1-dca2-5a78cb92c8fc
+        set srcintf "VPNSucursal0886"
+        set dstintf "port2"
+        set action accept
+        set srcaddr "LAN_Sucursal_VLAN30"
+        set dstaddr "LAN_Sede_Central"
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+    next
+    edit 2
+        set name "VPN_Out_SRV_to_VLAN30"
+        set uuid 8e822746-ee90-51f1-fddd-abf3a61e2602
+        set srcintf "port2"
+        set dstintf "VPNSucursal0886"
+        set action accept
+        set srcaddr "LAN_Sede_Central"
+        set dstaddr "LAN_Sucursal_VLAN30"
+        set schedule "always"
+        set service "ALL"
+        set logtraffic all
+    next
+    edit 3
+        set name "Temp_Internet_SRV"
+        set uuid 77382016-ee92-51f1-5e50-24ad9311f520
+        set srcintf "port2"
+        set dstintf "port1"
+        set action accept
+        set srcaddr "all"
+        set dstaddr "all"
+        set schedule "always"
+        set service "ALL"
+        set status disable
+        set nat enable
+    next
+end
+
+config router static
+    edit 1
+        set gateway 200.8.86.5
+        set device "port1"
+    next
+    edit 2
+        set dst 10.8.30.0 255.255.255.0
+        set device "VPNSucursal0886"
+    next
+end

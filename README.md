@@ -41,7 +41,7 @@ La arquitectura se divide en tres dominios operativos:
 2. **Núcleo ISP (`R-ISP-20240886` y `NAT1`):** Simula el proveedor de servicios enrutando los segmentos WAN públicos (`200.8.86.0/30` y `200.8.86.4/30`) y proveyendo salida real a Internet mediante NAT Overload hacia la nube `NAT1`.
 3. **Sede Central (`FGT-20240886` y `SRV-Web-SSH-20240886`):** Firewall FortiGate 7.0.9 con interfaz WAN en `port1`, red interna protegida en `port2` (`172.16.86.0/24`) y interfaz de gestión GUI en `port3` (`10.255.10.0/24`). En `port2` reside un servidor Ubuntu 24.10 ejecutando Nginx (puerto 80) y OpenSSH Server (puerto 22).
 
-![Topología GNS3 - Jaymel Feliz 20240886](images/01-topologia-gns3.png)
+<img width="691" height="745" alt="imagen" src="https://github.com/user-attachments/assets/ea513c26-fc3b-47b5-9de9-d752560128de" />
 
 ---
 

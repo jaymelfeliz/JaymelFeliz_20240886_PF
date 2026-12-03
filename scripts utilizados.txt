@@ -1,0 +1,66 @@
+
+--------------------------------------------------------------------------------
+1. SCRIPT DE APROVISIONAMIENTO DEL SERVIDOR WEB Y SSH (SRV-Web-SSH-20240886)
+Archivo sugerido: scripts/setup-srv-web-ssh.sh
+Descripción: Configura el hostname, redirige los repositorios EOL de Ubuntu 24.10
+(oracular) hacia old-releases.ubuntu.com, instala Nginx y OpenSSH Server, crea
+la página HTML personalizada y habilita la autenticación SSH por contraseña.
+--------------------------------------------------------------------------------
+
+#!/bin/bash
+# Aprovisionamiento SRV-Web-SSH-20240886 (Ubuntu 24.10)
+
+sudo hostnamectl set-hostname SRV-Web-SSH-20240886
+echo "127.0.1.1 SRV-Web-SSH-20240886" | sudo tee -a /etc/hosts
+
+# Redirigir repositorios EOL a old-releases
+sudo sed -i 's|http://archive.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null
+sudo sed -i 's|http://security.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null
+
+# Actualizar índices e instalar Nginx y OpenSSH Server
+sudo apt update -o Acquire::AllowInsecureRepositories=true -o Acquire::AllowDowngradeToInsecureRepositories=true
+sudo apt install -y --allow-unauthenticated nginx openssh-server
+
+# Habilitar servicios y generar página web de prueba
+sudo systemctl enable --now nginx ssh
+echo "<h1>Sede Central - Jaymel Feliz (20240886)</h1>" | sudo tee /var/www/html/index.html
+
+# Habilitar inicio de sesión SSH mediante contraseña
+sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+sudo rm -f /etc/ssh/sshd_config.d/60-cloudimg-settings.conf
+sudo systemctl restart ssh
+
+# Verificar puertos en escucha (22 y 80)
+sudo ss -tulpn | grep -E ':(22|80)'
+
+
+--------------------------------------------------------------------------------
+2. SCRIPT DE VERIFICACIÓN AUTOMATIZADA DESDE CLIENTE VLAN 30 (webterm-1)
+Archivo sugerido: scripts/verify-vpn-vlan30.sh
+Descripción: Valida la asignación IP por DHCP en VLAN 30, prueba el acceso a
+Internet, verifica el consumo de los servicios Web (HTTP:80) y SSH (22) a través
+del túnel IPsec y ejecuta el trazado de ruta (traceroute) hacia la Sede Central.
+--------------------------------------------------------------------------------
+
+#!/bin/bash
+# Verificación de conectividad y servicios a través del túnel IPsec desde VLAN 30
+
+SERVER_IP="172.16.86.10"
+
+echo "=== 1. Interfaz de red y dirección asignada por DHCP (VLAN 30) ==="
+ip a show eth0
+
+echo -e "\n=== 2. Prueba de salida a Internet (NAT Overload en R-Sucursal) ==="
+ping -c 3 8.8.8.8
+
+echo -e "\n=== 3. Prueba de conectividad ICMP por el túnel IPsec ==="
+ping -c 4 $SERVER_IP
+
+echo -e "\n=== 4. Prueba de servicio Web (HTTP puerto 80) ==="
+curl -i http://$SERVER_IP
+
+echo -e "\n=== 5. Prueba de disponibilidad de puerto SSH (puerto 22) ==="
+nc -zv -w 3 $SERVER_IP 22
+
+echo -e "\n=== 6. Trazado de ruta encapsulado (Traceroute) ==="
+traceroute -n $SERVER_IP

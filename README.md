@@ -204,8 +204,7 @@ RUNNING CONFIGS ESTAN SUBIDOS A EL REPOSITORIO
 
 ## 10. Scripts y Archivos Utilizados
 
-* **Script de aprovisionamiento del servidor Ubuntu (`SRV-Web-SSH-20240886`):** [`scripts/setup-srv-web-ssh.sh`](scripts/setup-srv-web-ssh.sh) — Automatiza el cambio de hostname, redirección de repositorios a `old-releases.ubuntu.com`, instalación de Nginx y OpenSSH Server, creación del portal HTML de verificación y habilitación de autenticación SSH.
-
+SCRIPT ESTA SUBIDO AL REPOSITORIO
 ---
 
 ## 11. Conclusión

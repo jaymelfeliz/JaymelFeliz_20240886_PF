@@ -3,7 +3,6 @@
 
 * **Estudiante:** Jaymel Alfonso Feliz Feliz
 * **Matrícula:** 20240886
-https://youtu.be/wwDALwn1VJY
 ---
 
 ## Índice

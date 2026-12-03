@@ -94,20 +94,30 @@ Durante el despliegue y validación del entorno se resolvieron cuatro incidencia
 * Asignación dinámica de IP en `FastEthernet0/0` (`ip nat outside`) y direccionamiento punto a punto `/30` en `FastEthernet1/0` (`200.8.86.5`) y `FastEthernet1/1` (`200.8.86.1`) como interfaces `ip nat inside`.
 * Configuración de NAT Overload (`access-list 10 permit 200.8.86.0 0.0.0.255`) para otorgar salida a Internet a ambas sedes.
 
+<img width="376" height="96" alt="imagen" src="https://github.com/user-attachments/assets/09eb5a43-b6e7-40dc-9ee8-8a1b0976aa43" />
+
+
 ### 5.2. Switch Sucursal (`SW-20240886`)
 * Creación de `VLAN 30` (`VLAN30_VPN_SEDE`) y `VLAN 40` (`VLAN40_SOLO_INTERNET`).
 * Configuración de `GigabitEthernet0/0` en modo `trunk` con encapsulación `dot1q` permitiendo únicamente las VLANs `30,40`.
 * Asignación de `GigabitEthernet0/1` en modo `access` para VLAN 30 y `GigabitEthernet0/2` en modo `access` para VLAN 40 con `spanning-tree portfast`.
+  
+<img width="127" height="108" alt="imagen" src="https://github.com/user-attachments/assets/f13a57ae-2e9b-458c-92dd-fdf2769b1312" />
 
 ### 5.3. Router Sucursal (`R-Sucursal-20240886`)
 * **Router-on-a-Stick y DHCP:** Subinterfaces `FastEthernet1/0.30` (`10.8.30.1/24`) y `FastEthernet1/0.40` (`10.8.40.1/24`) respaldadas por dos pools DHCP (`POOL_VLAN30` y `POOL_VLAN40`) excluyendo las primeras 9 direcciones.
 * **NAT Exemption:** Lista extendida `ACL_NAT_EXEMPT` con regla `deny ip 10.8.30.0 0.0.0.255 172.16.86.0 0.0.0.255` antes de permitir el tráfico hacia Internet (`permit ip 10.8.30.0 0.0.0.255 any` y `permit ip 10.8.40.0 0.0.0.255 any`), evitando que los paquetes destinados a la sede central sean traducidos antes de entrar al túnel.
 * **Túnel IPsec y Tráfico Selectivo:** Política ISAKMP 10 (`encr des`, `hash sha`, `group 2`, `pre-share`), *transform-set* `TS_SEDE` (`esp-des esp-sha-hmac`), y `ACL_VPN_TRAFICO` permitiendo exclusivamente `10.8.30.0/24` hacia `172.16.86.0/24` vinculada al `crypto map CMAP_SEDE` en `FastEthernet0/0`.
 
+<img width="153" height="88" alt="imagen" src="https://github.com/user-attachments/assets/da710c46-ac79-46d4-9fc4-5fae0f85f0f3" />
+
+
 ### 5.4. Firewall Sede Central (`FGT-20240886` - Vía GUI)
 * **Objetos de Red (*Policy & Objects > Addresses*):** `LAN_Sucursal_VLAN30` (`10.8.30.0/24`) y `LAN_Sede_Central` (`172.16.86.0/24`).
 * **Túnel IPsec (*VPN > IPsec Tunnels*):** Túnel personalizado `VPN_Sucursal_20240886` apuntando al gateway remoto `200.8.86.2` por `port1`, con llave precompartida, Fase 1 y Fase 2 en `DES / SHA1` (DH Grupo 2) y selectores `Local: 172.16.86.0/24` $\leftrightarrow$ `Remote: 10.8.30.0/24`.
 * **Enrutamiento Estático (*Network > Static Routes*):** Ruta destino `10.8.30.0/24` apuntando a la interfaz virtual `VPN_Sucursal_20240886` (sin ruta para `10.8.40.0/24`).
+  
+<img width="351" height="115" alt="imagen" src="https://github.com/user-attachments/assets/b54f3a6b-e46b-4d08-b126-57055a9e71ab" />
 
 ---
 
@@ -121,6 +131,8 @@ Configuradas íntegramente desde **Policy & Objects > Firewall Policy** en la in
 | **`VPN_Out_SRV_to_VLAN30`** | `port2` | `VPN_Sucursal_20240886` | `LAN_Sede_Central` (`172.16.86.0/24`) | `LAN_Sucursal_VLAN30` (`10.8.30.0/24`) | `ALL` | `ACCEPT` | **Disabled** | All Sessions |
 | **`Implicit Deny` (Default)** | `any` | `any` | `all` | `all` | `ALL` | `DENY` | Disabled | Enabled |
 
+<img width="1144" height="195" alt="imagen" src="https://github.com/user-attachments/assets/532796a7-baa3-46b1-abfc-156c6b909931" />
+
 ---
 
 ## 7. Validación y Pruebas Analíticas
@@ -128,45 +140,67 @@ Configuradas íntegramente desde **Policy & Objects > Firewall Policy** en la in
 | Requisito | Prueba Ejecutada | Resultado Esperado | Estado |
 | :--- | :--- | :--- | :--- |
 | **Req. 2 - Conectividad Base** | `ping` entre enlaces WAN (`200.8.86.1` $\leftrightarrow$ `.2` y `.5` $\leftrightarrow$ `.6`) | 100% de paquetes recibidos (`!!!!!`) | Cumplido |
+<img width="808" height="150" alt="imagen" src="https://github.com/user-attachments/assets/2b3cd598-215a-40fb-9d10-e6f09dc639b5" />
+
 | **Req. 3 - LAN, DHCP y NAT** | `ip dhcp` y `ping 8.8.8.8` desde VLAN 30 y VLAN 40 + `show ip nat translations` | Ambas VLAN obtienen IP dinámica y navegan a Internet | Cumplido |
+<img width="847" height="166" alt="imagen" src="https://github.com/user-attachments/assets/cdc88f05-b8fa-4290-b578-03354d9c9c95" />
+
 | **Req. 4 - Asociaciones IPsec** | `show crypto isakmp sa` / `show crypto ipsec sa` en `R2` y estado en GUI FortiGate | Estado `QM_IDLE` / `ACTIVE`, contadores `encaps`/`decrypt` > 0 y flecha verde **Up** | Cumplido |
+<img width="702" height="100" alt="imagen" src="https://github.com/user-attachments/assets/448cbe32-26ca-4c52-a5c8-4e52a9e324fb" />
+
 | **Req. 5 - Tráfico Selectivo (V30)** | `ping`, `curl http://172.16.86.10` y `ssh ubuntu@172.16.86.10` desde VLAN 30 | Respuesta ICMP, carga de página HTML y acceso a consola SSH | Cumplido |
+<img width="889" height="385" alt="imagen" src="https://github.com/user-attachments/assets/683e5182-9a3a-4650-a1c9-e9cf0a4410d1" />
+
 | **Req. 5 - Tráfico Selectivo (V40)** | `ping 172.16.86.10` desde `PC2` (`10.8.40.10`) | `Timeout` (el tráfico no entra al túnel y es descartado en el ISP) | Cumplido |
+<img width="415" height="147" alt="imagen" src="https://github.com/user-attachments/assets/524b3dfb-08a8-442b-90c4-32a57066e71f" />
+
 | **Req. 6 - Traceroute Túnel** | `traceroute -n 172.16.86.10` desde VLAN 30 | Saltos: `10.8.30.1` $\rightarrow$ `172.16.86.1` $\rightarrow$ `172.16.86.10` (ISP oculto) | Cumplido |
+<img width="924" height="172" alt="imagen" src="https://github.com/user-attachments/assets/7128fdea-3329-45a2-b45a-f938b670291b" />
+
 | **Req. 6 - Caída, Recuperación y Logs** | `Bring Down` / `Bring Up` en GUI FortiGate con ping continuo + revisión de `Log & Report` | Pérdida inmediata al bajar túnel, restablecimiento automático y registros visibles | Cumplido |
+<img width="1114" height="168" alt="imagen" src="https://github.com/user-attachments/assets/f467268b-8442-4641-94da-02391746a07a" />
+
+
 
 ---
 
 ## 8. Diagramas y Evidencias Visuales
 
 ### 8.1. Salida a Internet y Traducciones NAT (Requisito 3)
-![DHCP y Ping a Internet desde VLAN 30 y VLAN 40](images/02-dhcp-internet-vlans.png)
-![Tabla de Traducciones NAT en R-Sucursal](images/03-nat-translations-r2.png)
+<img width="856" height="172" alt="imagen" src="https://github.com/user-attachments/assets/8288ab1b-2e95-4b8d-b805-b9adf0e35c35" />
+
+<img width="765" height="198" alt="imagen" src="https://github.com/user-attachments/assets/bed73508-5452-4aea-a88a-afae12702314" />
 
 ### 8.2. Asociaciones de Seguridad IPsec en Ambos Extremos (Requisito 4)
-![Asociaciones de Seguridad ISAKMP e IPsec y Estado en GUI FortiGate](images/04-ipsec-sa-r2-fortigate.png)
+<img width="870" height="766" alt="imagen" src="https://github.com/user-attachments/assets/0c8fca7f-298f-4168-b433-ba270fafec51" />
+<img width="697" height="133" alt="imagen" src="https://github.com/user-attachments/assets/32d9bb7e-c987-4ed1-9163-dc23144fa262" />
+
 
 ### 8.3. Tráfico Selectivo: Acceso VLAN 30 (Web/SSH) vs. Bloqueo VLAN 40 (Requisito 5)
-![Acceso Web HTTP y SSH exitoso desde VLAN 30](images/05-trafico-selectivo-vlan30-web-ssh.png)
-![Bloqueo de tráfico hacia la Sede Central desde VLAN 40](images/06-trafico-selectivo-vlan40-bloqueo.png)
+<img width="607" height="421" alt="imagen" src="https://github.com/user-attachments/assets/d97b3671-cf24-4487-ab1e-63831e31ac13" />
+
+<img width="390" height="160" alt="imagen" src="https://github.com/user-attachments/assets/9aecba6b-4805-4122-aa3f-c63c66f77771" />
+
 
 ### 8.4. Traceroute, Caída/Recuperación del Túnel y Logs en FortiGate (Requisito 6)
-![Traceroute encapsulado por el túnel IPsec](images/07-traceroute-tunel.png)
-![Prueba de caída (Bring Down) y recuperación (Bring Up) con ping continuo](images/08-caida-recuperacion-tunel.png)
-![Registros de Forward Traffic y VPN Events en GUI FortiGate](images/09-logs-fortigate-traffic-vpn.png)
+<img width="892" height="169" alt="imagen" src="https://github.com/user-attachments/assets/da2b8fc0-d321-405d-a717-0156b0b7173a" />
+
+TUNNEL VPN
+
+<img width="601" height="145" alt="imagen" src="https://github.com/user-attachments/assets/149558ee-a895-48b5-9cef-91b4fdb96aac" />
+<img width="682" height="34" alt="imagen" src="https://github.com/user-attachments/assets/7e7edbd8-461a-4749-9c90-1cd19a66fbe0" />
+
+Forward TRAFFIC
+
+<img width="753" height="247" alt="imagen" src="https://github.com/user-attachments/assets/16513b27-8573-4291-8a1a-a5aa11558969" />
+<img width="768" height="712" alt="imagen" src="https://github.com/user-attachments/assets/c2d28101-f51e-45db-9dff-0b78b1bee601" />
+
 
 ---
 
 ## 9. Running Configurations Completas
 
-Los respaldos íntegros de configuración de cada dispositivo de red se encuentran alojados en el directorio [`configs/`](configs/):
-
-* **Router ISP:** [`configs/R-ISP-20240886.txt`](configs/R-ISP-20240886.txt)
-* **Router Sucursal:** [`configs/R-Sucursal-20240886.txt`](configs/R-Sucursal-20240886.txt)
-* **Switch Sucursal:** [`configs/SW-20240886.txt`](configs/SW-20240886.txt)
-* **Firewall FortiGate 7.0.9 (Backup GUI):** [`configs/FGT-20240886.conf`](configs/FGT-20240886.conf)
-
----
+RUNNING CONFIGS ESTAN SUBIDOS A EL REPOSITORIO
 
 ## 10. Scripts y Archivos Utilizados
 
